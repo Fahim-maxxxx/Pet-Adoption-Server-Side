@@ -24,13 +24,20 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-// Connect DB
-connectDB();
+// Ensure DB connection for routes requiring MongoDB
+const ensureDB = async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    res.status(500).json({ message: "Database connection failed", error: err.message });
+  }
+};
 
 // Routes
 app.use("/api/auth", authRoutes);
-app.use("/api/pets", petRoutes);
-app.use("/api/adoptions", adoptionRoutes);
+app.use("/api/pets", ensureDB, petRoutes);
+app.use("/api/adoptions", ensureDB, adoptionRoutes);
 
 // Health check
 app.get("/", (req, res) => {
@@ -48,7 +55,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: "Internal Server Error" });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  connectDB().catch(() => {});
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+  });
+}
+
+export default app;
 // index
